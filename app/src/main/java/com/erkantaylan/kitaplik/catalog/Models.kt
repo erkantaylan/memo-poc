@@ -5,14 +5,16 @@ import kotlinx.serialization.Serializable
 import java.util.Locale
 
 /**
- * Mirrors catalog.json as produced by books/scripts/build-catalog.mjs.
+ * One file in the library, as the app sees it. The site's API fills it through
+ * [SiteBook]; it also mirrors catalog.json as produced by
+ * books/scripts/build-catalog.mjs, which the dev server serves.
  *
  * One entry per file. A PDF, an EPUB and a markdown rendering are different
  * artifacts with different uses, so they are separate items rather than
  * "formats" of a shared parent — nothing here has to pick between them.
  *
  * The catalog is the only contract between the app and wherever the files
- * actually live, so nothing below mentions HTTP, Drive, or the filesystem.
+ * actually live, so nothing below mentions HTTP, accounts, or the filesystem.
  */
 @Serializable
 data class LibraryItem(
@@ -28,8 +30,8 @@ data class LibraryItem(
     val bytes: Long,
     val modified: Long,
     val md5: String? = null,
-    /** Populated once the library has been synced to Drive. */
-    @SerialName("drive_id") val driveId: String? = null,
+    /** On this phone and not in the site's list; see [com.erkantaylan.kitaplik.storage.CarryOver]. */
+    val onlyHere: Boolean = false,
 ) {
     val kind: ItemKind get() = ItemKind.of(format)
 }

@@ -56,6 +56,12 @@ class ReadingProgressStore(context: Context) {
         write(updated)
     }
 
+    /** The same book under another id. If both were opened, the later one is where you are. */
+    fun move(from: String, to: String) {
+        val moved = all().map { if (it.itemId == from) it.copy(itemId = to) else it }
+        write(moved.sortedByDescending { it.updatedAt }.distinctBy { it.itemId })
+    }
+
     fun forget(itemId: String) = write(all().filterNot { it.itemId == itemId })
 
     private fun write(list: List<BookProgress>) {
