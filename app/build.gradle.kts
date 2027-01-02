@@ -35,8 +35,8 @@ android {
         applicationId = "com.erkantaylan.kitaplik"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         // The only test device is arm64; skip the other ABIs entirely.
         ndk { abiFilters += "arm64-v8a" }
 
