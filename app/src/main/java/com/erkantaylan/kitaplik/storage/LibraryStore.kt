@@ -37,13 +37,17 @@ class LibraryStore(private val root: File) {
     fun downloadedBytes(): Long =
         root.listFiles().orEmpty().filter { it.isFile }.sumOf { it.length() }
 
-    /** Ids of everything currently downloaded, for restoring state on launch. */
-    fun downloadedIds(): Set<String> =
-        root.listFiles().orEmpty()
-            .asSequence()
-            .filter { it.isFile && !it.name.endsWith(".part") }
-            .map { it.name.substringBeforeLast('.') }
-            .toSet()
+    /** Every finished file, whichever list it came from. */
+    fun files(): List<File> =
+        root.listFiles().orEmpty().filter { it.isFile && it.extension != "part" }
+
+    /**
+     * Puts a file that is already on the phone in place as [item]'s download.
+     * The caller has made sure it is that book.
+     */
+    fun keep(file: File, item: LibraryItem) {
+        if (isDownloaded(item) || !file.renameTo(fileFor(item))) file.delete()
+    }
 
     companion object {
         /** Streaming MD5, so a 70 MB PDF never lands in memory at once. */

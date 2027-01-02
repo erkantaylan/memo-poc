@@ -23,7 +23,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.drawBehind
@@ -282,26 +281,6 @@ private fun Placeholder(headline: String, detail: String) {
     ) {
         Text(headline, color = Palette.text, fontSize = 14.sp)
         Text(detail, color = Palette.textDim, fontSize = 12.5.sp, lineHeight = 18.sp)
-    }
-}
-
-/** A screen that exists in the tab bar but has nothing behind it yet. */
-@Composable
-fun ComingSoonScreen(title: String, detail: String) {
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
-        ScreenTitle(title.uppercase())
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(32.dp),
-            ) {
-                Text("Not built yet", color = Palette.text, fontSize = 15.sp,
-                     fontWeight = FontWeight.SemiBold)
-                Text(detail, color = Palette.textDim, fontSize = 13.sp,
-                     lineHeight = 19.sp, textAlign = TextAlign.Center)
-            }
-        }
     }
 }
 

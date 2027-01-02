@@ -18,20 +18,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -42,7 +45,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.erkantaylan.kitaplik.DEV_LIBRARY_URL
 import android.widget.Toast
 import com.erkantaylan.kitaplik.catalog.ItemKind
 import com.erkantaylan.kitaplik.catalog.LibraryItem
@@ -60,6 +62,12 @@ fun CatalogScreen(
     title: String = "KİTAPLIK",
     onlyDownloaded: Boolean = false,
     onOpen: (LibraryItem) -> Unit = {},
+    /** Null where adding is not on offer: signed out, or reading from the dev server. */
+    onAdd: (() -> Unit)? = null,
+    /** Shown in place of the list, for a tab that has nothing to say without signing in. */
+    instead: (@Composable () -> Unit)? = null,
+    /** News above the list: a sign-in that ended, books being added. */
+    notices: @Composable () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -67,12 +75,15 @@ fun CatalogScreen(
     // "On device" is the same catalog narrowed to what has actually been
     // downloaded, so both tabs share one view model and one download state.
     val sections = remember(state.sections, state.downloads, onlyDownloaded) {
-        if (!onlyDownloaded) state.sections
-        else state.sections
-            .map { s -> s.copy(items = s.items.filter {
-                state.downloadStateOf(it) is DownloadState.Done }) }
+        state.sections
+            .map { s -> s.copy(items = s.items.filter { state.lists(it, onlyDownloaded) }) }
             .filter { it.items.isNotEmpty() }
     }
+    val formats = state.formats(onlyDownloaded)
+    // Deleting the only copy there is deserves a question; the rest can be
+    // downloaded again.
+    var deleting by remember { mutableStateOf<LibraryItem?>(null) }
+
     // Nested below the shell's handler, so it runs first: back undoes the
     // search or the filter before it walks the tabs back.
     BackHandler(enabled = state.query.isNotEmpty() || state.formatFilter != null) {
@@ -91,16 +102,35 @@ fun CatalogScreen(
         Header(
             title = title,
             shown = shown,
-            total = if (onlyDownloaded) shown else state.catalog?.count,
+            total = when {
+                instead != null -> null
+                onlyDownloaded -> shown
+                else -> state.catalog?.items?.count { !it.onlyHere }
+            },
             totalBytes = shownBytes,
             onRefresh = viewModel::refresh,
+            onAdd = onAdd,
         )
+
+        if (instead != null) {
+            Centre(instead)
+            return@Column
+        }
+
+        notices()
+
+        // An old list is still worth having; it only has to say so. Outside the
+        // list, which would keep its place and leave this above the top edge.
+        if (state.catalog != null && state.error != null && !onlyDownloaded) {
+            Banner("${state.error} This is the last list the phone has.",
+                   action = "Try again", tag = "retry", onAction = viewModel::refresh)
+        }
 
         SearchField(value = state.query, onValueChange = viewModel::onQueryChange)
 
-        if (state.availableFormats.isNotEmpty()) {
+        if (formats.isNotEmpty()) {
             FormatFilterRow(
-                formats = state.availableFormats,
+                formats = formats,
                 active = state.formatFilter,
                 onToggle = viewModel::onFormatFilterToggle,
             )
@@ -109,10 +139,19 @@ fun CatalogScreen(
         when {
             state.loading -> Centre { CircularProgressIndicator(color = Palette.accent) }
 
-            state.error != null -> Centre { ErrorPanel(state.error!!) }
+            state.catalog == null && state.error != null ->
+                Centre { ErrorPanel(state.error!!, viewModel::refresh) }
 
-            state.sections.isEmpty() -> Centre {
-                Text("Nothing matches.", color = Palette.text, fontSize = 13.sp)
+            sections.isEmpty() && state.error == null -> Centre {
+                Text(
+                    when {
+                        state.query.isNotBlank() || state.formatFilter != null -> "Nothing matches."
+                        onlyDownloaded -> "Nothing on this phone yet."
+                        else -> "The library is empty."
+                    },
+                    color = Palette.text,
+                    fontSize = 13.sp,
+                )
             }
 
             else -> PullToRefreshBox(
@@ -136,13 +175,38 @@ fun CatalogScreen(
                                     onItemTap(context, viewModel, item,
                                               state.downloadStateOf(item), onOpen)
                                 },
-                                onLongPress = { viewModel.delete(item) },
+                                onLongPress = {
+                                    if (item.onlyHere) deleting = item else viewModel.delete(item)
+                                },
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    deleting?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            containerColor = Palette.panel,
+            title = { Text("Delete this book?", color = Palette.text) },
+            text = {
+                Text(
+                    "\"${item.title}\" is only on this phone. The library does not have it, " +
+                        "so it cannot be downloaded again.",
+                    color = Palette.text,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.delete(item); deleting = null }) {
+                    Text("Delete", color = Palette.danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = null }) { Text("Keep", color = Palette.accent) }
+            },
+        )
     }
 }
 
@@ -153,6 +217,7 @@ private fun Header(
     total: Int?,
     totalBytes: Long,
     onRefresh: () -> Unit,
+    onAdd: (() -> Unit)?,
 ) {
     Row(
         Modifier
@@ -167,7 +232,21 @@ private fun Header(
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 2.sp,
+            modifier = Modifier.weight(1f),
         )
+        if (onAdd != null) {
+            Text(
+                "+ Add",
+                color = Palette.accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .testTag("add_book")
+                    .clip(RoundedCornerShape(4.dp))
+                    .clickable { onAdd() }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
         if (total != null) {
             val count = if (shown == total) "$total" else "$shown/$total"
             Text(
@@ -251,7 +330,7 @@ private fun FormatFilterRow(
 @Composable
 private fun SectionHeader(category: String) {
     Text(
-        category.uppercase(),
+        category.replace('-', ' ').uppercase(),
         color = Palette.accent,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
@@ -416,7 +495,7 @@ private fun MetaSeparator() {
 }
 
 @Composable
-private fun ErrorPanel(message: String) {
+private fun ErrorPanel(message: String, onRetry: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             "Cannot reach the library",
@@ -428,20 +507,11 @@ private fun ErrorPanel(message: String) {
             message,
             color = Palette.text,
             fontSize = 13.sp,
+            lineHeight = 19.sp,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
         )
-        Text(
-            "Serving $DEV_LIBRARY_URL?\n" +
-                "python3 -m http.server 8090 in library/\n" +
-                "adb reverse tcp:8090 tcp:8090",
-            color = Palette.textDim,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            textAlign = TextAlign.Center,
-            fontFamily = FontFamily.Monospace,
-            modifier = Modifier.padding(top = 16.dp),
-        )
+        MainButton("Try again", "retry", onClick = onRetry)
     }
 }
 

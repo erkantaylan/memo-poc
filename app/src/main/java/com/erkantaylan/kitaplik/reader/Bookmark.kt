@@ -56,6 +56,10 @@ class BookmarkStore(context: Context) {
 
     fun add(bookmark: Bookmark) = write(all() + bookmark)
 
+    /** The same book under another id. */
+    fun move(from: String, to: String) =
+        write(all().map { if (it.itemId == from) it.copy(itemId = to) else it })
+
     fun remove(id: String) = write(all().filterNot { it.id == id })
 
     /**

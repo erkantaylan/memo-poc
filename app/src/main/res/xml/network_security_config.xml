@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <!-- Cleartext is permitted ONLY for the adb reverse tunnel used to reach the
-         dev library server. Everything else (Drive, later) stays HTTPS-only. -->
+         dev library server or a site running on the workstation. Everything
+         else, the real site included, stays HTTPS-only. -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">localhost</domain>
         <domain includeSubdomains="false">127.0.0.1</domain>

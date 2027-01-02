@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. The sign-in is encrypted with a key that never leaves
+     the phone, so a copy of it is of no use anywhere else. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="session.xml" />
+    <exclude domain="file" path="outbox/" />
+</full-backup-content>

@@ -10,8 +10,8 @@ import okhttp3.Request
 import java.io.IOException
 
 /**
- * Where library items come from: a static file server during development,
- * Google Drive in normal use. The UI only ever sees this interface.
+ * Where library items come from: the shared library on the site in normal use, a
+ * static file server during development. The UI only ever sees this interface.
  *
  * Sources hand back a fully-formed [Request] rather than a bare URL, because
  * authentication is the source's business — the downloader should not know
@@ -24,11 +24,19 @@ interface CatalogSource {
 
     /** A ready-to-execute request that streams the item's bytes. */
     suspend fun fileRequest(item: LibraryItem): Request
+
+    /**
+     * Called when [refused], a request this source made, was answered with 401.
+     * True when asking for the same file again may work now.
+     */
+    suspend fun renew(refused: Request): Boolean = false
 }
 
 internal val catalogJson = Json {
     ignoreUnknownKeys = true
     isLenient = true
+    // A null for something this app has a default for is that default.
+    coerceInputValues = true
 }
 
 const val SUPPORTED_SCHEMA_VERSION = 2
