@@ -5,60 +5,54 @@ key, and the site gives the sign-in address only to an app signed with the key i
 knows. So there is one release key, for good. Losing it means every phone has to
 uninstall the app, books and bookmarks included, before it can have the next one.
 
-## Once: the key
+## The key
 
-Make it outside the repository, on a machine that is backed up. `keytool` asks for
-a password; use one from the password manager and nothing else.
+It is made, and its certificate's SHA-256 is
 
-```bash
-mkdir -p ~/.config/kitaplik && chmod 700 ~/.config/kitaplik
-keytool -genkeypair -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 \
-  -keystore ~/.config/kitaplik/release.jks -alias kitaplik -dname "CN=Kitaplik"
+```
+48:89:78:BF:CF:74:3A:A5:1A:4D:6B:EB:0C:E6:1D:D2:5E:2A:AF:1D:D3:48:05:DC:D3:C1:7E:BA:11:9E:75:A5
 ```
 
-Then:
+The fingerprint is not a secret; the key and its password are. They are in two places:
 
-1. **Keep a copy of `release.jks` somewhere else** (the password manager can hold
-   it as an attachment, next to its password), and open that copy once to see that
-   it works: `keytool -list -keystore <copy>`.
-2. Tell the build where it is, in `keystore.properties` at the root of this
-   repository. Git ignores the file; check with `git check-ignore keystore.properties`.
+- `~/.config/kitaplik/` on the owner's computer: `release.jks`, and `keystore.properties`
+  with the password. **Keep a copy of both somewhere else**, such as the password
+  manager. GitHub never gives a secret back, so it is no backup.
+- The `kitaplik-release` environment of this repository on GitHub, as
+  `KITAPLIK_KEYSTORE_BASE64` and `KITAPLIK_KEYSTORE_PASSWORD`. Only a tag
+  `kitaplik-v*` can use them, and a pull request never can.
 
-   ```properties
-   storeFile=/home/you/.config/kitaplik/release.jks
-   storePassword=...
-   keyAlias=kitaplik
-   keyPassword=...
-   ```
+To build a signed release on your own computer, link the properties file into the
+root of this repository, where Git ignores it:
 
-   In a PKCS12 keystore the two passwords are the same. The environment variables
-   `KITAPLIK_KEYSTORE`, `KITAPLIK_KEYSTORE_PASSWORD`, `KITAPLIK_KEY_ALIAS` and
-   `KITAPLIK_KEY_PASSWORD` do the same job and win over the file.
-3. Tell the site which key is the app's. Print its fingerprint:
+```bash
+ln -s ~/.config/kitaplik/keystore.properties keystore.properties
+./gradlew assembleRelease
+```
 
-   ```bash
-   keytool -list -v -keystore ~/.config/kitaplik/release.jks -alias kitaplik | grep SHA256
-   ```
+The environment variables `KITAPLIK_KEYSTORE`, `KITAPLIK_KEYSTORE_PASSWORD`,
+`KITAPLIK_KEY_ALIAS` and `KITAPLIK_KEY_PASSWORD` do the same job and win over the
+file. Without a key the build still works and makes `app-release-unsigned.apk`,
+which no phone installs.
 
-   Set `BOOKS_APP_CERTIFICATES` on the site to what follows `SHA256:` and deploy
-   it. The fingerprint is not a secret. <https://etaylan.com/.well-known/assetlinks.json>
-   should then name `com.erkantaylan.kitaplik` with it.
+The site has the fingerprint in `BOOKS_APP_CERTIFICATES`.
+<https://etaylan.com/.well-known/assetlinks.json> should name `com.erkantaylan.kitaplik`
+with it.
 
 ## Every release
 
-1. Raise `versionCode` by one and set `versionName` in `app/build.gradle.kts`. A
-   phone refuses a lower `versionCode`.
-2. Build, and see which key signed it:
+1. Raise `versionCode` by one and set `versionName` in `app/build.gradle.kts`, and
+   merge that. A phone refuses a lower `versionCode`.
+2. Tag it with the same version:
 
    ```bash
-   ./gradlew testDebugUnitTest lintDebug assembleRelease
-   $ANDROID_HOME/build-tools/<version>/apksigner verify --print-certs \
-     app/build/outputs/apk/release/app-release.apk
+   git tag kitaplik-v1.1.0 origin/master && git push origin kitaplik-v1.1.0
    ```
 
-   The SHA-256 digest has to be the fingerprint above. Without a key the build
-   still works and makes `app-release-unsigned.apk`, which no phone installs.
-3. Install it: `adb install -r app/build/outputs/apk/release/app-release.apk`.
+GitHub Actions (`.github/workflows/kitaplik.yml`) runs the tests and lint, builds and
+signs the APK, checks that it was this key, and puts it on a release. It stops when
+the tag is not the app's version. Download the APK on the phone and open it, or
+`adb install -r` it.
 
 A phone asks the site about the sign-in address when the app is installed. If the
 fingerprint was put on the site only after that, signing in ends on a page of the
