@@ -72,8 +72,19 @@ adb shell pm get-app-links com.erkantaylan.kitaplik     # etaylan.com: verified
 ## Signing in with a debug build
 
 A debug build is another app to the phone, `com.erkantaylan.kitaplik.debug`, signed
-with whatever debug key the machine has, so the site does not vouch for it. Say on
-the phone that it may have the address instead:
+with the debug key of the machine that built it. The site vouches for it separately,
+with the fingerprints in `BOOKS_DEBUG_APP_CERTIFICATES`, so signing in comes back to
+it with nothing to set on the phone. Print this machine's fingerprint with:
+
+```bash
+keytool -list -v -keystore ~/.android/debug.keystore -storepass android \
+  -alias androiddebugkey | grep SHA256
+```
+
+<https://etaylan.com/.well-known/assetlinks.json> should name the `.debug` package
+with it. The phone asks when the app is installed, so after a change on the site
+install the APK again over the old one. A build from a machine the site does not
+know ends on a page of the site; until it is known, allow the address by hand:
 
 ```bash
 adb shell pm set-app-links-user-selection --user 0 \
@@ -81,8 +92,8 @@ adb shell pm set-app-links-user-selection --user 0 \
 ```
 
 The same switch is under the app's **Open by default** in the phone's settings.
-With both apps on one phone the release build keeps the address, so take it away
-there first, or try debug builds on another device.
+With both apps on one phone, both may be allowed the address, so try debug builds
+on a phone without the release build.
 
 ## A site on the workstation
 

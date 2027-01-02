@@ -54,7 +54,8 @@ secret in the APK, because anyone can take an APK apart.
 The browser comes back over `https://etaylan.com/app/kitaplik/signed-in`, not over
 a scheme like `kitaplik://`, which any app can claim. Android gives that address
 only to an app whose signing certificate the site names in `assetlinks.json`. That
-ties signing in to the release key; [release.md](release.md) is about keeping it.
+ties signing in to the signing key: the release key, or for a debug build the debug
+key of the machine that built it. [release.md](release.md) is about both.
 
 What comes back is a short-lived access token and a refresh token that is replaced
 every time it is used, for the books API alone. Both are encrypted with a key in
