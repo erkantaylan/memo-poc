@@ -1,5 +1,6 @@
 package com.erkantaylan.kitaplik.storage
 
+import com.erkantaylan.kitaplik.catalog.LibraryItem
 import com.erkantaylan.kitaplik.item
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,5 +72,19 @@ class CarryOverTest {
 
         assertEquals(listOf("A book I opened", "Known before", "My old book"), left.map { it.title })
         assertTrue(left.all { it.onlyHere && it.category == ONLY_HERE_SHELF && store.isDownloaded(it) })
+    }
+
+    @Test fun `what no list has keeps its author, also when an earlier list lost it`() {
+        put("opened.epub", "x")
+        put("listed.epub", "y")
+        put("unknown.epub", "z")
+        val authors = mapOf("opened" to "Frank Herbert", "listed" to "Someone else")
+        val carryOver = CarryOver(store, { _, _ -> }, { null }, authors::get)
+        fun authorsOf(left: List<LibraryItem>) = left.associate { it.id to it.author }
+        val expected = mapOf("opened" to "Frank Herbert", "listed" to "Yaşar Kemal", "unknown" to "")
+
+        val previous = listOf(item("opened"), item("listed", author = "Yaşar Kemal"))
+        assertEquals(expected, authorsOf(carryOver.leftovers(emptyList(), previous)))
+        assertEquals("Frank Herbert", authorsOf(carryOver.leftovers(emptyList()))["opened"])
     }
 }

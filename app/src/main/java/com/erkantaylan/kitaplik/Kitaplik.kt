@@ -58,6 +58,10 @@ class Kitaplik : Application() {
             titleOf = { id ->
                 progress.of(id)?.title ?: bookmarks.forBook(id).firstOrNull()?.bookTitle
             },
+            authorOf = { id ->
+                progress.of(id)?.author?.ifBlank { null }
+                    ?: bookmarks.forBook(id).firstOrNull { it.author.isNotBlank() }?.author
+            },
         )
     }
 

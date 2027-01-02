@@ -75,17 +75,11 @@ fun CatalogScreen(
     // "On device" is the same catalog narrowed to what has actually been
     // downloaded, so both tabs share one view model and one download state.
     val sections = remember(state.sections, state.downloads, onlyDownloaded) {
-        if (!onlyDownloaded) state.sections
-        else state.sections
-            .map { s -> s.copy(items = s.items.filter {
-                state.downloadStateOf(it) is DownloadState.Done }) }
-            .filter { it.items.isNotEmpty() }
-    }.let { all ->
-        // What only this phone has is not in the library, so not on its shelves.
-        if (onlyDownloaded) all
-        else all.map { s -> s.copy(items = s.items.filterNot { it.onlyHere }) }
+        state.sections
+            .map { s -> s.copy(items = s.items.filter { state.lists(it, onlyDownloaded) }) }
             .filter { it.items.isNotEmpty() }
     }
+    val formats = state.formats(onlyDownloaded)
     // Deleting the only copy there is deserves a question; the rest can be
     // downloaded again.
     var deleting by remember { mutableStateOf<LibraryItem?>(null) }
@@ -134,9 +128,9 @@ fun CatalogScreen(
 
         SearchField(value = state.query, onValueChange = viewModel::onQueryChange)
 
-        if (state.availableFormats.isNotEmpty()) {
+        if (formats.isNotEmpty()) {
             FormatFilterRow(
-                formats = state.availableFormats,
+                formats = formats,
                 active = state.formatFilter,
                 onToggle = viewModel::onFormatFilterToggle,
             )

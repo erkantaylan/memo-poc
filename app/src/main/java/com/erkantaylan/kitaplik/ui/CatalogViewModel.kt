@@ -55,9 +55,16 @@ data class CatalogUiState(
             .map { (category, items) -> CatalogSection(category, items.sortedBy { it.title.folded() }) }
     }
 
-    val availableFormats: List<String>
-        get() = catalog?.items.orEmpty()
-            .map { it.format }
+    /**
+     * Whether a tab lists the item at all. "On device" has what is downloaded;
+     * the library has everything but what only this phone has.
+     */
+    fun lists(item: LibraryItem, onDevice: Boolean): Boolean =
+        if (onDevice) downloadStateOf(item) is DownloadState.Done else !item.onlyHere
+
+    /** The formats a tab can be narrowed to. The active one stays, so that it can be turned off. */
+    fun formats(onDevice: Boolean): List<String> =
+        (catalog?.items.orEmpty().filter { lists(it, onDevice) }.map { it.format } + listOfNotNull(formatFilter))
             .distinct()
             .sortedBy { FORMAT_RANK[it] ?: Int.MAX_VALUE }
 

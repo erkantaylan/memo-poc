@@ -22,6 +22,8 @@ class CarryOver(
     private val moveMarks: (from: String, to: String) -> Unit,
     /** What the marks call a book, for a file no list knows. */
     private val titleOf: (id: String) -> String?,
+    /** Who the marks say wrote it, for a file whose list did not say. */
+    private val authorOf: (id: String) -> String? = { null },
 ) {
     private data class Seen(val length: Long, val modified: Long, val md5: String)
 
@@ -61,7 +63,7 @@ class CarryOver(
             .filter { it.nameWithoutExtension !in known && ItemKind.of(it.extension) != ItemKind.UNKNOWN }
             .map { file ->
                 val id = file.nameWithoutExtension
-                before[id]?.copy(category = ONLY_HERE_SHELF, bytes = file.length(), onlyHere = true)
+                val item = before[id]?.copy(category = ONLY_HERE_SHELF, bytes = file.length(), onlyHere = true)
                     ?: LibraryItem(
                         id = id,
                         title = titleOf(id) ?: id.replace('-', ' ').replace('_', ' ').trim()
@@ -74,6 +76,8 @@ class CarryOver(
                         modified = file.lastModified() / 1000,
                         onlyHere = true,
                     )
+                // The last list may be one this made before, without an author.
+                if (item.author.isBlank()) item.copy(author = authorOf(id).orEmpty()) else item
             }
             .sortedBy { it.title }
     }

@@ -144,6 +144,25 @@ class CatalogViewModelTest {
         assertFalse(vm.state.value.loading)
     }
 
+    @Test fun `each tab offers the formats it lists`() {
+        put("1.epub", "dune")
+        put("mine.md", "only here")
+        val pdf = item("3", "pdf".toByteArray(), format = "pdf")
+        val vm = model(FakeSource { listOf(dune, pdf) })
+        assertEquals(listOf("epub", "pdf"), vm.state.value.formats(onDevice = false))
+        assertEquals(listOf("epub", "md"), vm.state.value.formats(onDevice = true))
+
+        // Chosen on one tab, it can still be turned off on the other.
+        vm.onFormatFilterToggle("md")
+        assertEquals(listOf("epub", "md", "pdf"), vm.state.value.formats(onDevice = false))
+    }
+
+    @Test fun `an empty library offers no formats, whatever is on the phone`() {
+        put("mine.md", "only here")
+        val vm = model(FakeSource { emptyList() })
+        assertEquals(emptyList<String>(), vm.state.value.formats(onDevice = false))
+    }
+
     @Test fun `search ignores accents and the order of words`() {
         val vm = model(FakeSource { listOf(dune, memed) })
         fun found(query: String): List<String> {
